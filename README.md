@@ -247,16 +247,19 @@ If the unit is still slow after all this: back up your settings (factory setting
 ## Play services start loop (unit suddenly slow, Play Store stuck on its logo)
 `./scripts/diagnose.sh` warns "processes stuck starting (app: com.google.android.gms)": Google
 Play services keeps starting and never finishes, 1,000+ copies, RAM gone. It doesn't happen at
-every boot, so reboot first. If it keeps coming back: download the current Google Play services
-from apkmirror.com (variant **armeabi-v7a**, **nodpi**, **APK**, Android 10 or lower) and install
-it with `adb install -r <file>.apk`, then reboot. Don't just "Uninstall updates": the factory
-version is too old to sign in to Google.
+every boot, so reboot first. If it comes back after every reboot, an automatic update of Play
+services has usually brought it: put back the version from before the update. Download that
+version from apkmirror.com (variant **armeabi-v7a**, **nodpi**, **APK**, Android 10 or lower),
+install it with `adb install -r -d <file>.apk`, then reboot. Don't just "Uninstall updates": the
+factory version is too old to sign in to Google.
 
-An automatic update of Play services can bring the loop back. `diagnose.sh` notes the version that
-ran without it (`backup/gms-good.txt`), warns when Play services has changed by itself, and when
-the loop is back after an update prints the command that puts the good version back
-(`adb install -r -d <that APK>`, then `adb reboot`), using the APK in your Downloads if it's there.
-Keep that APK. If the install says `INSTALL_FAILED_VERSION_DOWNGRADE`: on the unit, Settings > Apps >
+`diagnose.sh` notes the version that ran without the loop (in `backup/gms-good.txt`, and on the
+unit in `/sdcard/orca-home-backup/gms-good.txt`, so a new phone or a reinstalled Termux doesn't
+lose it), warns when Play services has changed by itself, and when the loop is back after an
+update prints the command that puts the good version back (`adb install -r -d <that APK>`, then
+`adb reboot`). It finds the APK in your Downloads, or in the unit's own Download folder: keep a
+copy there too (`adb push <that APK> /sdcard/Download/`), then it installs from the unit with
+`adb shell pm install -r -d /sdcard/Download/<that APK>`. If the install says `INSTALL_FAILED_VERSION_DOWNGRADE`: on the unit, Settings > Apps >
 Google Play services > ⋮ > Uninstall updates, then straight away `adb install -r <that APK>`.
 To make it less likely: Play Store > Settings > Network preferences > Auto-update apps >
 Don't auto-update apps (Google can still update Play services now and then).

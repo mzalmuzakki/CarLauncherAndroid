@@ -13,16 +13,25 @@ procs=$(dev ps -A | awk 'NR > 1' | wc -l)
 threads=$(dev ps -A -T | awk 'NR > 1' | wc -l)
 [ -n "$up_s" ] && echo "  Uptime       : $((up_s / 3600)) h $((up_s % 3600 / 60)) min since last real reboot; $procs processes, $threads threads"
 # Google Play services: the version last seen running without the start loop is noted in
-# backup/gms-good.txt, so when an automatic update brings the loop back, the warning names
-# the update and gives the command that puts the good version back.
+# backup/gms-good.txt and on the unit itself (/sdcard/orca-home-backup/gms-good.txt, which a
+# new phone, a reinstalled Termux or a fresh clone don't lose), so when an automatic update
+# brings the loop back, the warning names the update and gives the command that puts the good
+# version back.
+GMS_REC_UNIT=/sdcard/orca-home-backup/gms-good.txt
 gms=$(dev dumpsys package com.google.android.gms | grep -m1 -o 'versionName=[^ ]*' | cut -d= -f2)
 gms_good=$(cat "$STATE_DIR/gms-good.txt" 2>/dev/null)
-gms_apk() { # a downloaded Play services APK of version $1 (Termux / computer Downloads), if any
+[ -n "$gms_good" ] || gms_good=$(dev cat "$GMS_REC_UNIT" | head -1 | tr -d ' ')
+case "$gms_good" in *[!0-9.]*) gms_good= ;; esac  # a version number, nothing else
+# A Play services APK of version $1: on this computer / phone (Downloads), else in the unit's own
+# Download folder ("unit:<path>"), if any.
+gms_apk() {
   local f
   for f in "$HOME"/storage/downloads/com.google.android.gms_"$1"_*.apk \
            "$HOME"/Downloads/com.google.android.gms_"$1"_*.apk ./com.google.android.gms_"$1"_*.apk; do
     [ -f "$f" ] && { echo "$f"; return; }
   done
+  f=$(dev ls /sdcard/Download/ | grep -m1 -F "com.google.android.gms_$1_" | grep '\.apk$')
+  [ -n "$f" ] && echo "unit:/sdcard/Download/$f"
 }
 # App processes that never finished starting keep the name <pre-initialized>.
 # On this unit Google Play services 26.36 got stuck in a start loop at boot:
@@ -39,13 +48,18 @@ if [ "${n_stuck:-0}" -gt 50 ]; then
       if [ -n "$gms_good" ] && [ "$gms_good" != "$gms" ]; then
         echo "    Play services updated itself: $gms_good ran fine, now $gms. Put $gms_good back, then reboot:"
         apk=$(gms_apk "$gms_good")
-        echo "      adb install -r -d \"${apk:-<the Play services $gms_good APK (armeabi-v7a, nodpi)>}\""
+        case "$apk" in
+          unit:*) echo "      adb shell pm install -r -d \"${apk#unit:}\"   (the copy on the unit)" ;;
+          *)      echo "      adb install -r -d \"${apk:-<the Play services $gms_good APK (armeabi-v7a, nodpi)>}\"" ;;
+        esac
         echo "      adb reboot"
         echo "    (README: 'Play services start loop'; then Play Store > Settings > Network preferences >"
         echo "    Auto-update apps > Don't auto-update apps)"
       else
-        echo "    Reboot once: it doesn't happen at every boot. If it keeps coming back, install the current"
-        echo "    Play services (README: 'Play services start loop'); the factory version can't sign in to Google."
+        echo "    Reboot once: it doesn't happen at every boot. If it comes back after every reboot, an automatic"
+        echo "    update most likely brought it: put back the Play services version from before the update"
+        echo "    (README: 'Play services start loop'; adb install -r -d <that APK>), then turn off auto-update."
+        echo "    Not 'Uninstall updates': the factory version can't sign in to Google."
       fi ;;
   esac
 elif [ "${procs:-0}" -gt 900 ]; then
@@ -61,6 +75,7 @@ if [ -n "$gms" ]; then
     # The loop shows within about two minutes of a start: after three, this version runs fine.
     if [ "${up_s:-0}" -ge 180 ] && [ "$gms_good" != "$gms" ]; then
       mkdir -p "$STATE_DIR" && echo "$gms" > "$STATE_DIR/gms-good.txt"
+      dev "mkdir -p ${GMS_REC_UNIT%/*} && echo $gms > $GMS_REC_UNIT" >/dev/null
     fi
   fi
 fi
