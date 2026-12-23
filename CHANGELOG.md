@@ -4,7 +4,8 @@ Every version that worked in the car is kept in `releases/`. To go back to one:
 `adb install -r releases/orca-home-<version>.apk` (same signing key, so it installs over
 any newer version; Android may ask to allow a downgrade: add `-d` after `-r`).
 
-## 2.11 — in testing
+## 2.11 — working in the car (23 Dec 2026)
+`releases/orca-home-2.11.apk`, built from commit 5708030.
 - Weather follows the car by distance too: fetched again after 10 km driven or 30 minutes,
   whichever comes first (on a long trip the card shows the weather where the car is, not
   where it was up to half an hour ago; standing still it still updates every 30 minutes).
