@@ -47,18 +47,20 @@ if [ "${n_stuck:-0}" -gt 50 ]; then
     com.google.android.gms|com.google.android.gsf)
       if [ -n "$gms_good" ] && [ "$gms_good" != "$gms" ]; then
         echo "    Play services updated itself: $gms_good ran fine, now $gms. Put $gms_good back, then reboot:"
+        echo "      ./scripts/play-store.sh off   (the Play Store installs these updates)"
         apk=$(gms_apk "$gms_good")
         case "$apk" in
-          unit:*) echo "      adb shell pm install -r -d \"${apk#unit:}\"   (the copy on the unit)" ;;
+          # exec-out: adb shell loses the answer on some units. Single quotes for the unit's
+          # shell: APKMirror's file names have brackets in them.
+          unit:*) echo "      adb exec-out \"pm install -r -d '${apk#unit:}' 2>&1\"   (the copy on the unit; wait for Success)" ;;
           *)      echo "      adb install -r -d \"${apk:-<the Play services $gms_good APK (armeabi-v7a, nodpi)>}\"" ;;
         esac
         echo "      adb reboot"
-        echo "    (README: 'Play services start loop'; then Play Store > Settings > Network preferences >"
-        echo "    Auto-update apps > Don't auto-update apps)"
+        echo "    (README: 'Play services start loop')"
       else
         echo "    Reboot once: it doesn't happen at every boot. If it comes back after every reboot, an automatic"
         echo "    update most likely brought it: put back the Play services version from before the update"
-        echo "    (README: 'Play services start loop'; adb install -r -d <that APK>), then turn off auto-update."
+        echo "    (README: 'Play services start loop'; adb install -r -d <that APK>), after ./scripts/play-store.sh off."
         echo "    Not 'Uninstall updates': the factory version can't sign in to Google."
       fi ;;
   esac
@@ -67,13 +69,22 @@ elif [ "${procs:-0}" -gt 900 ]; then
 fi
 if [ -n "$gms" ]; then
   echo "  Play services: $gms${gms_good:+ (last seen without the start loop: $gms_good)}"
+  if dev pm list packages -d | grep -qx package:com.android.vending; then
+    echo "  Play Store   : off, so it can't update Play services (./scripts/play-store.sh on)"
+  else
+    echo "  Play Store   : on; it can update Play services by itself (./scripts/play-store.sh off)"
+  fi
   if [ "${n_stuck:-0}" -le 50 ]; then
     if [ -n "$gms_good" ] && [ "$gms_good" != "$gms" ]; then
       warn "Play services changed by itself ($gms_good -> $gms). No start loop now; if the unit gets slow"
       echo "    after a reboot, run diagnose.sh again: it then gives the command to put $gms_good back."
     fi
     # The loop shows within about two minutes of a start: after three, this version runs fine.
-    if [ "${up_s:-0}" -ge 180 ] && [ "$gms_good" != "$gms" ]; then
+    # But not at every boot, so a newer version never replaces the recorded one by itself: the
+    # record would then name the very update that brings the loop. An older one was put back on
+    # purpose.
+    if [ "${up_s:-0}" -ge 180 ] && [ "$gms_good" != "$gms" ] &&
+       { [ -z "$gms_good" ] || [ "$(printf '%s\n' "$gms" "$gms_good" | sort -V | head -1)" = "$gms" ]; }; then
       mkdir -p "$STATE_DIR" && echo "$gms" > "$STATE_DIR/gms-good.txt"
       dev "mkdir -p ${GMS_REC_UNIT%/*} && echo $gms > $GMS_REC_UNIT" >/dev/null
     fi
