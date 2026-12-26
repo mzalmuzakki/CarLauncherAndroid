@@ -63,6 +63,7 @@ The scripts use **ADB**. You need a laptop (Windows/Mac/Linux) or an Android pho
                                     #   and Orca Home's start-up helper, which opens it over the firmware's boot-time
                                     #   "Select a Home app" box)
 ./scripts/keyboard.sh               # switch to the light "Simple Keyboard" and disable Gboard (install it from Play Store first)
+./scripts/play-store.sh off         # Play Store off, so it can't update Play services by itself (on: back on)
 ./scripts/restore.sh                # undo all of it (checks each step; if the link drops, run it again)
 ```
 Then **reboot the head unit**. **Turn the volume down first:** `adb reboot` restarts only the Android side while the amplifier stays powered, so the speakers give a loud "pop" (harmless now and then; a normal ignition off/on mutes the amplifier first). The first boot after optimizing can take a little longer; after that it is faster.
@@ -147,7 +148,7 @@ On top of the normal optimizations this:
 **Also do by hand:**
 - Developer options → *Background process limit* → **At most 2 processes** (or 3 if switching apps reloads too much). This resets on reboot on some firmwares — set it again if it does.
 - Developer options → *Don't keep activities* must stay **off** (it makes everything slower).
-- Play Store → Settings → Network preferences → Auto-update apps → **Don't auto-update**. Update manually when parked at home on Wi-Fi.
+- Play Store → Settings → Network preferences → Auto-update apps → **Don't auto-update**. Update manually when parked at home on Wi-Fi. Google Play services can still update itself: `./scripts/play-store.sh off` stops that too.
 - Keep **no more than ~15–20 extra apps** installed. Each installed app can start itself after ignition-on.
 - Use a simple launcher and remove animated/live wallpapers and widgets (weather, clock, music widgets) from the home screen.
 - If you mostly use CarPlay/Android Auto, use Spotify/YouTube/Maps **from the phone through CarPlay/AA** instead of the head-unit apps. The phone does all the work, and the head unit only shows the screen. This is the single biggest improvement on a 2 GB unit.
@@ -259,10 +260,18 @@ lose it), warns when Play services has changed by itself, and when the loop is b
 update prints the command that puts the good version back (`adb install -r -d <that APK>`, then
 `adb reboot`). It finds the APK in your Downloads, or in the unit's own Download folder: keep a
 copy there too (`adb push <that APK> /sdcard/Download/`), then it installs from the unit with
-`adb shell pm install -r -d /sdcard/Download/<that APK>`. If the install says `INSTALL_FAILED_VERSION_DOWNGRADE`: on the unit, Settings > Apps >
+`adb exec-out "pm install -r -d '/sdcard/Download/<that APK>' 2>&1"`. If the install says `INSTALL_FAILED_VERSION_DOWNGRADE`: on the unit, Settings > Apps >
 Google Play services > ⋮ > Uninstall updates, then straight away `adb install -r <that APK>`.
-To make it less likely: Play Store > Settings > Network preferences > Auto-update apps >
-Don't auto-update apps (Google can still update Play services now and then).
+
+**Stop it coming back:** the Play Store updates Play services by itself, even with Auto-update
+apps set to "Don't auto-update apps". Switch the store off **before** putting the good version back:
+```
+./scripts/play-store.sh off
+```
+Installed apps stay as they are, but nothing can be installed or updated from the store. To do
+that, `./scripts/play-store.sh on`, then `off` again when you're done (Play services may update
+while it is on). A newer Play services never replaces the version `diagnose.sh` noted: to accept
+one that has run well for a while, delete both `gms-good.txt` files and run `diagnose.sh` again.
 
 ## Going back from Orca Home
 - `./scripts/launcher.sh off` (or `./scripts/restore.sh`): factory launcher back as the home
